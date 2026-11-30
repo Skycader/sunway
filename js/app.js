@@ -974,6 +974,45 @@
     try { history.replaceState(null, '', h); } catch (e) {}
   }
 
+
+  // ---------- «Прятать управление»: после 5 секунд без мыши в их области левая колонка и правая панель уезжают за край ----------
+  // Область запоминаем, пока панель на месте; когда мышь входит в неё снова, панель плавно возвращается.
+  (function initAutoHide() {
+    const box = $('hideUi'); box.checked = loadFlag('hideUi', false);
+    const IDLE = 5000, PAD = 10;
+    const zones = [
+      { el: document.querySelector('.hud-col'), rect: null, last: performance.now(), away: false },
+      { el: $('globePanel'), rect: null, last: performance.now(), away: false },
+    ];
+    let mx = -1, my = -1;
+    const inside = (z, x, y) => z.rect && x >= z.rect.left - PAD && x <= z.rect.right + PAD && y >= z.rect.top - PAD && y <= z.rect.bottom + PAD;
+    const remember = z => { if (!z.away) { const r = z.el.getBoundingClientRect(); z.rect = { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; } };
+    const setAway = (z, away) => { if (z.away === away) return; z.away = away; z.el.classList.toggle('is-away', away); };
+    const showAll = () => zones.forEach(z => { setAway(z, false); z.last = performance.now(); remember(z); });
+    const busy = z => z.el.contains(document.activeElement) && document.activeElement !== document.body ||
+      (z.el.id === 'globePanel' && (!$('settingsPop').hidden || !!document.querySelector('.obs-menu:not([hidden]), .lang-menu:not([hidden]), .year-menu:not([hidden])')));
+    addEventListener('pointermove', e => {
+      mx = e.clientX; my = e.clientY;
+      if (!box.checked) return;
+      for (const z of zones) if (inside(z, mx, my)) { z.last = performance.now(); if (z.away) setAway(z, false); }
+    }, true);
+    addEventListener('pointerdown', e => { if (box.checked) for (const z of zones) if (z.el.contains(e.target)) z.last = performance.now(); }, true);
+    addEventListener('keydown', () => { if (box.checked) for (const z of zones) if (busy(z)) z.last = performance.now(); }, true);
+    addEventListener('resize', () => { if (box.checked) showAll(); });
+    setInterval(() => {
+      if (!box.checked) return;
+      const now = performance.now();
+      for (const z of zones) {
+        if (z.away) continue;
+        remember(z);
+        if (inside(z, mx, my) || busy(z)) { z.last = now; continue; }
+        if (now - z.last > IDLE) setAway(z, true);
+      }
+    }, 250);
+    box.addEventListener('change', () => { saveFlag('hideUi', box.checked); showAll(); });
+    showAll();
+  })();
+
   // солнце мини-модели
   function glowTexture(stops) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -1787,6 +1826,26 @@
   // нажатия на мини-карте (ЛКМ по Земле, ПКМ — облёт) указку не сбрасывают: на ней как раз смотрят луч
   document.addEventListener('pointerdown', e => { if (e.button === 0 && !mCard.contains(e.target) && !(e.target.closest && e.target.closest('.globe-wrap'))) hideMeasure(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideMeasure(); });
+
+  // ---------- полный экран: клавиша F (на любой раскладке) и кнопка справа от версии ----------
+  const fsBtn = $('fsBtn'), fsRoot = document.documentElement;
+  const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function toggleFullscreen() {
+    try {
+      if (fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen).call(fsRoot);
+    } catch (e) {}
+  }
+  const fsSync = () => fsBtn.setAttribute('aria-pressed', String(fsOn()));
+  fsBtn.addEventListener('click', () => { toggleFullscreen(); fsBtn.blur(); });
+  document.addEventListener('fullscreenchange', fsSync);
+  document.addEventListener('webkitfullscreenchange', fsSync);
+  addEventListener('keydown', e => {
+    if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'checkbox' && t.type !== 'range' && t.type !== 'button')) return;   // не мешаем вводу текста (поиск звёзд)
+    e.preventDefault(); toggleFullscreen();
+  });
 
   let hudTick = 0;
   const focusV = new THREE.Vector3();

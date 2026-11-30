@@ -50,6 +50,13 @@ canvas#compass[hidden] { display: none; }
 button.wide { width: 100%; padding: 10px 12px; font-size: 14px; }
 .checklist { display: flex; flex-direction: column; gap: 7px; }
 
+/* «Прятать управление»: левая колонка и правая панель уезжают за край экрана и плавно возвращаются */
+.hud-col, .globe-panel { transition: transform .5s cubic-bezier(.25,.8,.25,1), opacity .4s ease; }
+.hud-col.is-away { transform: translateX(calc(-100% - 28px)); opacity: 0; }
+.globe-panel.is-away { transform: translateX(calc(100% + 28px)); opacity: 0; }
+.is-away, .is-away .panel { pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) { .hud-col, .globe-panel { transition: opacity .2s; } }
+
 .panel {
   pointer-events: auto;
   background: var(--glass); border: 1px solid var(--glass-line); border-radius: 14px;
@@ -572,6 +579,12 @@ input.zoomrange::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .18s, color .18s, border-color .18s;
 }
 .ver-btn b { font-weight: 700; color: var(--ink); }
+/* кнопка «Полный экран» справа от версии: тот же стиль, версия сдвинута влево */
+.fs-btn { right: max(8px, env(safe-area-inset-right, 0px)); display: inline-flex; align-items: center; justify-content: center; padding: 5.5px 9px; }
+#verBtn { right: calc(max(8px, env(safe-area-inset-right, 0px)) + 40px); }
+.fs-ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fs-btn .fs-out, .fs-btn[aria-pressed="true"] .fs-in { display: none; }
+.fs-btn[aria-pressed="true"] .fs-out { display: block; }
 .ver-btn:hover { background: rgba(200,220,255,.18); border-color: rgba(200,220,255,.4); color: var(--ink); }
 .cl-modal { width: 100%; }
 .cl-head { display: flex; align-items: center; gap: 10px; }
